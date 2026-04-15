@@ -6,15 +6,21 @@ Welcome to the cloud workshop for Prog.Sys() with DNB Greenhouse April 15 2026. 
 
 Go to `https://<ACCOUNT_NUMER>.signin.aws.amazon.com/console` to login, where `<ACCOUNT_NUMER>` will be given to you by the instructors. Here you can log in with a username and password, also given to you by one of the instructors.
 
+![AWS login page](images/aws-login.png)
+
 You should be able to log into the AWS Greenhouse Sandbox environment with a restricted user. This user has a small subset of privileges in the account, enough to do the tasks below. However, you are more than welcome to try other AWS services if you want to. Please ask one of the instructors and we will attach the policies on demand.
 
 Even though you have different users, all of them belong to the same AWS account. This means you will be able to interfere with services created by other users and Greenhousers. This is a sandbox, so there is not much damage to be done even if you delete unknown services, but of course try to not edit or delete any services that you did not create. This will be made easier by the naming convention outlined below.
+
+You can change to dark mode by pressing the cog wheel icon in the top bar. Since only has the subset of permissions needed for these tasks, the start page will contain some dashboards that will say that you do now have sufficient access to view. If there are any other services you want to try out, please ask the instructors.
 
 ## The task
 
 We will make a simple Lambda function that will be triggered when a file is uploaded in S3. It will then read this file, process it, and write the processed file back to S3. You can then monitor the behaviour in CloudWatch. This will give you experience with both a storage service (S3), compute (Lambda), monitoring (CloudWatch) and automisation (the trigger) with minimal setup, skipping networking, gateways and security setup which is needed to get started with a lot of other tasks (like websites). You are encouraged to build upon the task in any way you like, adding other services if you want to.
 
 Start by selecting `Stockholm eu-north-1` at the dropdown at the top right. Remember that different regions are different data centers. If something exists in one region it exists only in that region, and it is not possible to easily move it. Before creating the services in the tasks below, double check that you have selected the correct region. If you create a service in another region, the easiest fix is to delete it, change to the correct region and create it again.
+
+![The AWS console](images/aws-console.png)
 
 ## Naming convention
 
@@ -28,9 +34,13 @@ Remember to please **delete the services you created before leaving**.
 
 Let us start by making a bucket in S3. First, navigate to S3 by searching for `S3` in the menu in the web console on the top left. Before you click on the service in the results, you can give the service a star to get easy access in the bookmarks later. You can now click the `create bucket` button at the top right.
 
+![Searching for S3](images/s3-search.png)
+
 After pressing `create bucket` you will be sent to a page to enter settings for the bucket. **Remember that there will be an overwhelming amount of possible adjustment, but you will almost only need a small subset of it**. We will create two buckets, one for input data and one for output data. Simply add a name with your prefix, scroll all the way down and press the orange `Create Bucket` button at the bottom right. You can also enter a tag with the key-value pair `owner: ps-user-XX`, which is another way to categorize services. You can for instance name your two buckets `ps-user-XX-input-bucket` and `ps-user-XX-output-bucket`, but as long as you follow the naming convention you are free to choose yourself.
 
 After the buckets are created, we can try uploading something. There are already a lot of existing buckets, so search for your prefix in the search bar (with the `Find buckets by name` text). Open it, press `Upload` at the top right, and upload a small file. Try to download it to see if it works.
+
+![S3 bucket overview](images/s3-overview.png)
 
 You are welcome to click around a bit in S3 before you move on to explore other possibilities and create whatever you feel like.
 
@@ -44,6 +54,8 @@ To summarize, when creating the Lambda function, input the name, select the Pyth
 
 **Execution role:** Following security best practice, every service in AWS has no privileges unless specifically added. The default role only has access to the CloudWatch logs, but our Lambda also needs to read and write to S3. The `g24tao-ps-default-lambda-role` also has a policy for this. A "policy" is a specific rule for what a thing is allowed to do. A "role" is a set of policies that a server can activate when running. The user you logged in with has attached a group with several policies, full access to S3, Lambda and CloudWatch, and the ability to attach a role to a Lambda function. If these were not specifically attached, you would not have been authorized to perform these actions.
 
+![Lambda function overvieweditor](images/lambda-overview.png)
+
 After creating the function, you will be sent to another UI with a lot of stuff to do. Most importantly, you can edit the Lambda function in the browser, or open it in Visual Studio Code. For the purposes of this workshop, the easiest approach is probably to edit directly in the UI, or writing in a text editor of your choice and copy pasting over to the web UI.
 
 We want to make a Lambda that reads a file from the input bucket in S3, processes it in some way, then writes it back to the output bucket. Let us start by adding the trigger, which tells the Lambda when to run. Click `+ Add trigger` at the bottom left of the top left box (`Function overview`). Search for and select `S3` in the dropdown menu for `source`. Search for your input bucket under `Bucket` and select it. Read and acknowledge the recursive message warning and click `Add` at the bottom right. We will avoid recursive calls by using different buckets for reading and writing, but it is ok if you invoke such a recursive function call by accident.
@@ -52,7 +64,7 @@ To save you from spending too much time on how to read and write to a bucket, yo
 
 The print statements will be redirected to CloudWatch logs. You can edit these and add more in any way you like. This can help both with monitoring and checking that the function works as expected and with trouble shooting if something does not work.
 
-You can also add custom logic which processes only files with certain patterns in the filename, logs differently depending on filetype, and more.
+You can also add custom logic which processes only files with certain patterns in the filename, logs differently depending on filetype, more Lambda functions, Lambda functions that trigger other Lambda functions, or anything else you want.
 
 ```python
 import boto3
@@ -78,7 +90,7 @@ def lambda_handler(event, context):
     input_filename = urllib.parse.unquote_plus(record["s3"]["object"]["key"])
 
     # Log something to CloudWatch
-    print(f"Received file: {input_filename} in bucket: {input_bucket_name}")
+    print(f'Recieved file "{input_filename}" in bucket "{input_bucket_name}"')
 
     # Use the bucket name and filename to get the file from S3.
     response = s3.get_object(Bucket=input_bucket_name, Key=input_filename)
@@ -109,7 +121,9 @@ When you are done editing, remember to press the `Deploy` button at the left. Th
 
 In principle the setup should now work, but there will most likely be some issues before it works properly. Attempt to trigger the function by uploading a small file to your input bucket. Refresh and see if anything gets uploaded in the output bucket. If it does, try to download and inspect the content. If it works already, congratulations, if not, we will debug it shortly. Feel free to always ask the instructors for advice.
 
-Let us look at the CloudWatch logs, both if the function worked as expected or not. Search for `CloudWatch` at the top left search bar, star it and select it. In the left menu, select `Log Management`. If the Lambda runs (successfully or not), the Lambda should have created a log group named `/aws/lambda/<name-of-your-lambda-function>`. Try to search for it. If you can not find it, the Lambda was probably not called. Check if you added the trigger correctly and feel free to ask the instructors for help.
+Let us look at the CloudWatch logs, both if the function worked as expected or not. Search for `CloudWatch` at the top left search bar, star it and select it. In the left menu, select `Logs` and `Log Management`. If the Lambda runs (successfully or not), the Lambda should have created a log group named `/aws/lambda/<name-of-your-lambda-function>`. Try to search for it. If you can not find it, the Lambda was probably not called. Check if you added the trigger correctly and feel free to ask the instructors for help.
+
+![CloudWatch log events](images/cloudwatch.png)
 
 If you find the log group, click it. The logs will appear under `Log streams`. Each time the Lambda is called a new stream will be added. If you can see a stream, please select it and view the logs. This should contain all the print-statements that run and additional information from AWS. If the function was called, but did not produce an output file as expected, try to debug it by reading the log. If the function resulted in an error you should be able to read it here. Feel free to add more print statements in the Lambda, call it again and view the new logs for more information.
 
